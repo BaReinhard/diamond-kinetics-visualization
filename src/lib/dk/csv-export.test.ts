@@ -24,3 +24,15 @@ test('parseDkExportCsv parses the 3-row DK header and aggregates session stats',
   assert.equal(firstSwing.maximumBarrelSpeed, 36);
   assert.equal(firstSwing.potentialExitVelocity, 44.33467437);
 });
+
+import { toGoogleSheetCsvUrl } from './csv-export';
+
+test('toGoogleSheetCsvUrl converts edit URLs with gid to CSV export URLs', () => {
+  const url =
+    'https://docs.google.com/spreadsheets/d/1gWTwFhbCMZmPa76h9YJVz_UWkpaVfxBg2-0r3f-JfOk/edit?gid=123#gid=123';
+  assert.equal(
+    toGoogleSheetCsvUrl(url),
+    'https://docs.google.com/spreadsheets/d/1gWTwFhbCMZmPa76h9YJVz_UWkpaVfxBg2-0r3f-JfOk/export?format=csv&gid=123'
+  );
+  assert.equal(toGoogleSheetCsvUrl('https://example.com/not-a-sheet'), null);
+});

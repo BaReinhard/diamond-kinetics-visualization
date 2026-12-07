@@ -2,7 +2,7 @@
 
 import { ChangeEvent, MouseEvent, useEffect, useMemo, useState } from 'react';
 import { buildSmoothAreaPath, buildSmoothSplinePath, Point2D } from '@/lib/dk/chart-math';
-import { parseDkExportCsv, SwingRecord } from '@/lib/dk/csv-export';
+import { parseDkExportCsv, SwingRecord, toGoogleSheetCsvUrl } from '@/lib/dk/csv-export';
 import {
   BAT_PROFILES,
   BatProfileKey,
@@ -54,6 +54,8 @@ export function SwingVisualizer() {
   const [filterValue, setFilterValue] = useState<string>('');
   const [zoneMetric, setZoneMetric] = useState<ZoneMetricKey>('maximumBarrelSpeed');
   const [showZoneGrid, setShowZoneGrid] = useState(true);
+  const [selectedPlayer, setSelectedPlayer] = useState<string>('all');
+  const [gsheetUrl, setGsheetUrl] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -117,16 +119,56 @@ export function SwingVisualizer() {
       }
       setSwings(parsed.swings);
       setSourceLabel(file.name);
+      setSelectedPlayer('all');
       setSelectedIndex(parsed.swings[0]?.index ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not parse uploaded CSV.');
     }
   };
 
+  const handleLoadGoogleSheet = async () => {
+    const csvUrl = toGoogleSheetCsvUrl(gsheetUrl);
+    if (!csvUrl) {
+      setError('Please enter a valid Google Sheets URL (docs.google.com/spreadsheets/d/...).');
+      return;
+    }
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await fetch(csvUrl, { cache: 'no-store' });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status} — make sure the Google Sheet is shared as "Anyone with the link can view".`);
+      }
+      const text = await res.text();
+      const parsed = parseDkExportCsv(text);
+      if (parsed.swings.length === 0) {
+        throw new Error('No Diamond Kinetics swing rows were found in that Google Sheet.');
+      }
+      setSwings(parsed.swings);
+      setSourceLabel('Google Sheet');
+      setSelectedPlayer('all');
+      setSelectedIndex(parsed.swings[0]?.index ?? null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load Google Sheet.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const availablePlayers = useMemo(() => {
+    const names = Array.from(new Set(swings.map((s) => s.playerName).filter(Boolean)));
+    return names.sort();
+  }, [swings]);
+
+  const playerSwings = useMemo(() => {
+    if (selectedPlayer === 'all') return swings;
+    return swings.filter((s) => s.playerName === selectedPlayer);
+  }, [swings, selectedPlayer]);
+
   const activeBat = BAT_PROFILES[batProfile];
 
   const { scored: enrichedSwings, bestSwing: compositeBestSwing, insights } = useMemo(() => {
-    const withProjected = swings.map((s) => ({
+    const withProjected = playerSwings.map((s) => ({
       ...s,
       projectedExitVelocity:
         s.maximumBarrelSpeed !== undefined
@@ -138,7 +180,7 @@ export function SwingVisualizer() {
           : undefined,
     }));
     return evaluateSessionComposite(withProjected);
-  }, [swings, pitchSpeedMph, activeBat.collisionEfficiency]);
+  }, [playerSwings, pitchSpeedMph, activeBat.collisionEfficiency]);
 
   const stats = useMemo(() => {
     const barrel = computeMetricRange(enrichedSwings.map((s) => s.maximumBarrelSpeed));
@@ -359,15 +401,50 @@ export function SwingVisualizer() {
           )}
         </div>
 
-        <label className="button secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-          <span>Upload DK CSV</span>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
+          {availablePlayers.length > 0 && (
+            <select
+              aria-label="Select player"
+              className="zone-select"
+              value={selectedPlayer}
+              onChange={(e) => {
+                setSelectedPlayer(e.target.value);
+                setSelectedIndex(null);
+              }}
+            >
+              <option value="all">All Players ({availablePlayers.length})</option>
+              {availablePlayers.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          )}
           <input
-            type="file"
-            accept=".csv,text/csv"
-            onChange={(e) => void handleFileUpload(e)}
-            style={{ display: 'none' }}
+            type="url"
+            placeholder="Paste public Google Sheet URL..."
+            value={gsheetUrl}
+            onChange={(e) => setGsheetUrl(e.target.value)}
+            className="zone-select"
+            style={{ minWidth: 210 }}
           />
-        </label>
+          <button
+            type="button"
+            className="button secondary"
+            onClick={() => void handleLoadGoogleSheet()}
+          >
+            Load Sheet
+          </button>
+          <label className="button secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+            <span>Upload DK CSV</span>
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              onChange={(e) => void handleFileUpload(e)}
+              style={{ display: 'none' }}
+            />
+          </label>
+        </div>
       </div>
 
       {/* Interactive Physics Projection Bar */}
