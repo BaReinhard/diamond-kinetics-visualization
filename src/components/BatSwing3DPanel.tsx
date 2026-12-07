@@ -36,6 +36,8 @@ export function BatSwing3DPanel({
   const speedRef = useRef(playbackSpeed);
   const loopRef = useRef(loopPlayback);
   const progressRef = useRef(0.72);
+  const savedCamPosRef = useRef<THREE.Vector3 | null>(null);
+  const savedTargetRef = useRef<THREE.Vector3 | null>(null);
 
   isPlayingRef.current = isPlaying;
   speedRef.current = playbackSpeed;
@@ -73,7 +75,11 @@ export function BatSwing3DPanel({
     scene.background = new THREE.Color('#071327');
 
     const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
-    camera.position.set(-4.8, 4.2, -5.8);
+    if (savedCamPosRef.current) {
+      camera.position.copy(savedCamPosRef.current);
+    } else {
+      camera.position.set(-4.8, 4.2, -5.8);
+    }
     cameraRef.current = camera;
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -92,7 +98,11 @@ export function BatSwing3DPanel({
       MIDDLE: THREE.MOUSE.ROTATE,
       RIGHT: THREE.MOUSE.PAN,
     };
-    controls.target.set(0, 2.2, 1.2);
+    if (savedTargetRef.current) {
+      controls.target.copy(savedTargetRef.current);
+    } else {
+      controls.target.set(0, 2.2, 1.2);
+    }
     controls.update();
     controlsRef.current = controls;
 
@@ -459,6 +469,8 @@ export function BatSwing3DPanel({
     window.addEventListener('resize', handleResize);
 
     return () => {
+      savedCamPosRef.current = camera.position.clone();
+      savedTargetRef.current = controls.target.clone();
       cancelAnimationFrame(animId);
       window.removeEventListener('resize', handleResize);
       controls.dispose();
