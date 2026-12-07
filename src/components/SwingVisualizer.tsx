@@ -71,6 +71,7 @@ export function SwingVisualizer() {
           if (!cancelled) {
             setSwings(payload.swings);
             setSourceLabel(payload.sourceFile);
+            setSelectedPlayer(firstPlayerOf(payload.swings));
             setSelectedIndex(payload.swings[payload.swings.length - 1]?.index ?? null);
           }
           return;
@@ -89,6 +90,7 @@ export function SwingVisualizer() {
         if (!cancelled) {
           setSwings(parsed.swings);
           setSourceLabel('data/sheet-export.csv (static)');
+          setSelectedPlayer(firstPlayerOf(parsed.swings));
           setSelectedIndex(parsed.swings[parsed.swings.length - 1]?.index ?? null);
         }
       } catch (err) {
@@ -119,7 +121,7 @@ export function SwingVisualizer() {
       }
       setSwings(parsed.swings);
       setSourceLabel(file.name);
-      setSelectedPlayer('all');
+      setSelectedPlayer(firstPlayerOf(parsed.swings));
       setSelectedIndex(parsed.swings[0]?.index ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not parse uploaded CSV.');
@@ -146,7 +148,7 @@ export function SwingVisualizer() {
       }
       setSwings(parsed.swings);
       setSourceLabel('Google Sheet');
-      setSelectedPlayer('all');
+      setSelectedPlayer(firstPlayerOf(parsed.swings));
       setSelectedIndex(parsed.swings[0]?.index ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load Google Sheet.');
@@ -164,6 +166,11 @@ export function SwingVisualizer() {
     if (selectedPlayer === 'all') return swings;
     return swings.filter((s) => s.playerName === selectedPlayer);
   }, [swings, selectedPlayer]);
+
+  const firstPlayerOf = (list: SwingRecord[]) => {
+    const names = Array.from(new Set(list.map((s) => s.playerName).filter(Boolean))).sort();
+    return names[0] ?? 'all';
+  };
 
   const activeBat = BAT_PROFILES[batProfile];
 
