@@ -249,7 +249,7 @@ export function BatSwing3DPanel({
 
     // Height-scaled 3D Batter Dummy holding the bat
     if (showBatterDummy) {
-      const heightFt = batterHeightIn / 12;
+      const stanceHeightFt = (batterHeightIn / 12) * 0.9; // ~10% batting stance crouch
       const stanceX = isLefty ? -2.15 : 2.15;
       const dummyMat = new THREE.MeshStandardMaterial({
         color: 0x64748b,
@@ -268,9 +268,9 @@ export function BatSwing3DPanel({
         scene.add(mesh);
       };
 
-      const hipY = heightFt * 0.48;
-      const shoulderY = heightFt * 0.8;
-      const headY = heightFt * 0.91;
+      const hipY = stanceHeightFt * 0.45;
+      const shoulderY = stanceHeightFt * 0.78;
+      const headY = stanceHeightFt * 0.9;
 
       // Legs
       addLimb(new THREE.Vector3(stanceX, 0, -0.35), new THREE.Vector3(stanceX, hipY, 0.05), 0.16, 0.12);
