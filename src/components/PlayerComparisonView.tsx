@@ -3,7 +3,7 @@
 import { ChangeEvent, useEffect, useMemo, useState } from 'react';
 import { buildSmoothSplinePath, Point2D } from '@/lib/dk/chart-math';
 import { parseDkExportCsv, SwingRecord, toGoogleSheetCsvUrl } from '@/lib/dk/csv-export';
-import { computeMetricRange } from '@/lib/dk/stats';
+import { computeMetricRange, getTopSwings } from '@/lib/dk/stats';
 import { computeProvisionalZoneGrid } from '@/lib/dk/zone-heatmap';
 import { BatSwing3DPanel } from './BatSwing3DPanel';
 
@@ -21,6 +21,7 @@ export function PlayerComparisonView() {
   const [gsheetUrlB, setGsheetUrlB] = useState('');
   const [selIdxA, setSelIdxA] = useState<number | null>(null);
   const [selIdxB, setSelIdxB] = useState<number | null>(null);
+  const [hoveredPos, setHoveredPos] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -272,10 +273,32 @@ export function PlayerComparisonView() {
             {ptsA.length > 1 && <path d={buildSmoothSplinePath(ptsA)} fill="none" stroke="#38bdf8" strokeWidth={2} />}
             {ptsB.length > 1 && <path d={buildSmoothSplinePath(ptsB)} fill="none" stroke="#f59e0b" strokeWidth={2} />}
             {ptsA.map((p, i) => (
-              <circle key={`ta-${i}`} cx={p.x} cy={p.y} r={3.5} fill="#38bdf8" style={{ cursor: 'pointer' }} onClick={() => setSelIdxA(swingsA[i]?.index ?? null)} />
+              <circle
+                key={`ta-${i}`}
+                cx={p.x}
+                cy={p.y}
+                r={hoveredPos === i ? 5.5 : 3.5}
+                fill="#38bdf8"
+                style={{ cursor: 'pointer' }}
+                onMouseEnter={() => setHoveredPos(i)}
+                onMouseLeave={() => setHoveredPos(null)}
+                onClick={() => setSelIdxA(swingsA[i]?.index ?? null)}
+              />
             ))}
             {ptsB.map((p, i) => (
-              <rect key={`tb-${i}`} x={p.x - 3} y={p.y - 3} width={6} height={6} fill="#f59e0b" transform={`rotate(45 ${p.x} ${p.y})`} style={{ cursor: 'pointer' }} onClick={() => setSelIdxB(swingsB[i]?.index ?? null)} />
+              <rect
+                key={`tb-${i}`}
+                x={p.x - (hoveredPos === i ? 4.5 : 3)}
+                y={p.y - (hoveredPos === i ? 4.5 : 3)}
+                width={hoveredPos === i ? 9 : 6}
+                height={hoveredPos === i ? 9 : 6}
+                fill="#f59e0b"
+                transform={`rotate(45 ${p.x} ${p.y})`}
+                style={{ cursor: 'pointer' }}
+                onMouseEnter={() => setHoveredPos(i)}
+                onMouseLeave={() => setHoveredPos(null)}
+                onClick={() => setSelIdxB(swingsB[i]?.index ?? null)}
+              />
             ))}
           </svg>
         </div>
@@ -284,14 +307,38 @@ export function PlayerComparisonView() {
           <div className="panel-header"><span>Launch Angle vs Distance (A vs B)</span></div>
           <svg viewBox={`0 0 ${scW} ${scH}`} className="chart-svg">
             <line x1={scX(0)} x2={scX(0)} y1={scPad.top} y2={scH - scPad.bottom} stroke="#334155" strokeDasharray="3 3" />
-            {swingsA.map((s) =>
+            {swingsA.map((s, i) =>
               s.attackAngle !== undefined && s.potentialDistance !== undefined ? (
-                <circle key={`sa-${s.index}`} cx={scX(s.attackAngle)} cy={scY(s.potentialDistance)} r={4} fill="#38bdf8" fillOpacity={0.85} />
+                <circle
+                  key={`sa-${s.index}`}
+                  cx={scX(s.attackAngle)}
+                  cy={scY(s.potentialDistance)}
+                  r={hoveredPos === i ? 6 : 4}
+                  fill="#38bdf8"
+                  fillOpacity={0.85}
+                  style={{ cursor: 'pointer' }}
+                  onMouseEnter={() => setHoveredPos(i)}
+                  onMouseLeave={() => setHoveredPos(null)}
+                  onClick={() => setSelIdxA(s.index)}
+                />
               ) : null
             )}
-            {swingsB.map((s) =>
+            {swingsB.map((s, i) =>
               s.attackAngle !== undefined && s.potentialDistance !== undefined ? (
-                <rect key={`sb-${s.index}`} x={scX(s.attackAngle) - 3.5} y={scY(s.potentialDistance) - 3.5} width={7} height={7} fill="#f59e0b" fillOpacity={0.85} transform={`rotate(45 ${scX(s.attackAngle)} ${scY(s.potentialDistance)})`} />
+                <rect
+                  key={`sb-${s.index}`}
+                  x={scX(s.attackAngle) - 3.5}
+                  y={scY(s.potentialDistance) - 3.5}
+                  width={7}
+                  height={7}
+                  fill="#f59e0b"
+                  fillOpacity={0.85}
+                  transform={`rotate(45 ${scX(s.attackAngle)} ${scY(s.potentialDistance)})`}
+                  style={{ cursor: 'pointer' }}
+                  onMouseEnter={() => setHoveredPos(i)}
+                  onMouseLeave={() => setHoveredPos(null)}
+                  onClick={() => setSelIdxB(s.index)}
+                />
               ) : null
             )}
           </svg>
@@ -307,19 +354,64 @@ export function PlayerComparisonView() {
               const rh = zY(cell.zMin) - ry;
               return <rect key={`c-${cell.row}-${cell.col}`} x={rx} y={ry} width={rw} height={rh} fill="rgba(15, 23, 42, 0.35)" stroke="#273552" strokeWidth={0.9} />;
             })}
-            {swingsA.map((s) =>
+            {swingsA.map((s, i) =>
               s.impactLocationX !== undefined && s.impactLocationZ !== undefined ? (
-                <circle key={`za-${s.index}`} cx={zX(s.impactLocationX)} cy={zY(s.impactLocationZ)} r={4} fill="#38bdf8" stroke="#0b101b" strokeWidth={0.8} />
+                <circle
+                  key={`za-${s.index}`}
+                  cx={zX(s.impactLocationX)}
+                  cy={zY(s.impactLocationZ)}
+                  r={hoveredPos === i ? 6 : 4}
+                  fill="#38bdf8"
+                  stroke="#0b101b"
+                  strokeWidth={0.8}
+                  style={{ cursor: 'pointer' }}
+                  onMouseEnter={() => setHoveredPos(i)}
+                  onMouseLeave={() => setHoveredPos(null)}
+                  onClick={() => setSelIdxA(s.index)}
+                />
               ) : null
             )}
-            {swingsB.map((s) =>
+            {swingsB.map((s, i) =>
               s.impactLocationX !== undefined && s.impactLocationZ !== undefined ? (
-                <rect key={`zb-${s.index}`} x={zX(s.impactLocationX) - 3.5} y={zY(s.impactLocationZ) - 3.5} width={7} height={7} fill="#f59e0b" stroke="#0b101b" strokeWidth={0.8} transform={`rotate(45 ${zX(s.impactLocationX)} ${zY(s.impactLocationZ)})`} />
+                <rect
+                  key={`zb-${s.index}`}
+                  x={zX(s.impactLocationX) - 3.5}
+                  y={zY(s.impactLocationZ) - 3.5}
+                  width={7}
+                  height={7}
+                  fill="#f59e0b"
+                  stroke="#0b101b"
+                  strokeWidth={0.8}
+                  transform={`rotate(45 ${zX(s.impactLocationX)} ${zY(s.impactLocationZ)})`}
+                  style={{ cursor: 'pointer' }}
+                  onMouseEnter={() => setHoveredPos(i)}
+                  onMouseLeave={() => setHoveredPos(null)}
+                  onClick={() => setSelIdxB(s.index)}
+                />
               ) : null
             )}
           </svg>
         </div>
       </section>
+
+      {/* Dual-Player Hover Card */}
+      {hoveredPos !== null && (swingsA[hoveredPos] || swingsB[hoveredPos]) && (
+        <section className="panel" style={{ padding: '0.75rem', borderColor: 'var(--accent)' }}>
+          <div style={{ fontWeight: 700, fontSize: '0.85rem', marginBottom: '0.4rem' }}>
+            Swing Position #{hoveredPos + 1} Comparison
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.75rem', fontSize: '0.82rem' }}>
+            <div style={{ color: '#38bdf8' }}>
+              <strong>● Player A (#{swingsA[hoveredPos]?.index ?? '—'}):</strong>{' '}
+              Barrel {fmt(swingsA[hoveredPos]?.maximumBarrelSpeed)} mph · EV {fmt(swingsA[hoveredPos]?.potentialExitVelocity)} mph · Launch {fmt(swingsA[hoveredPos]?.attackAngle, 0)}° · Dist {fmt(swingsA[hoveredPos]?.potentialDistance, 0)} ft
+            </div>
+            <div style={{ color: '#f59e0b' }}>
+              <strong>◆ Player B (#{swingsB[hoveredPos]?.index ?? '—'}):</strong>{' '}
+              Barrel {fmt(swingsB[hoveredPos]?.maximumBarrelSpeed)} mph · EV {fmt(swingsB[hoveredPos]?.potentialExitVelocity)} mph · Launch {fmt(swingsB[hoveredPos]?.attackAngle, 0)}° · Dist {fmt(swingsB[hoveredPos]?.potentialDistance, 0)} ft
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Side-by-Side 3D Bat Views */}
       <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1rem' }}>
@@ -339,6 +431,40 @@ export function PlayerComparisonView() {
             <BatSwing3DPanel swing={activeSwingB} swings={swingsB} onSelectSwingIndex={setSelIdxB} />
           </div>
         )}
+      </section>
+
+      {/* Top 10 Swings for Both Players */}
+      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem' }}>
+        {[
+          { label: '● Player A — Top 10 Swings (Barrel Speed)', color: '#38bdf8', list: getTopSwings(swingsA, 'maximumBarrelSpeed', 10), onPick: setSelIdxA },
+          { label: '◆ Player B — Top 10 Swings (Barrel Speed)', color: '#f59e0b', list: getTopSwings(swingsB, 'maximumBarrelSpeed', 10), onPick: setSelIdxB },
+        ].map((grp) => (
+          <div key={grp.label} className="panel panel-glow">
+            <div className="panel-header"><span style={{ color: grp.color }}>{grp.label}</span></div>
+            <table className="data-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+              <thead>
+                <tr>
+                  <th style={{ textAlign: 'left', padding: '0.4rem' }}>#</th>
+                  <th style={{ textAlign: 'right', padding: '0.4rem' }}>Barrel</th>
+                  <th style={{ textAlign: 'right', padding: '0.4rem' }}>EV</th>
+                  <th style={{ textAlign: 'right', padding: '0.4rem' }}>Launch</th>
+                  <th style={{ textAlign: 'right', padding: '0.4rem' }}>Dist</th>
+                </tr>
+              </thead>
+              <tbody>
+                {grp.list.map((s) => (
+                  <tr key={s.index} style={{ borderTop: '1px solid var(--border)', cursor: 'pointer' }} onClick={() => grp.onPick(s.index)}>
+                    <td style={{ padding: '0.4rem', fontWeight: 700 }}>#{s.index}</td>
+                    <td style={{ textAlign: 'right', padding: '0.4rem' }}>{fmt(s.maximumBarrelSpeed)} mph</td>
+                    <td style={{ textAlign: 'right', padding: '0.4rem' }}>{fmt(s.potentialExitVelocity)} mph</td>
+                    <td style={{ textAlign: 'right', padding: '0.4rem' }}>{fmt(s.attackAngle, 0)}°</td>
+                    <td style={{ textAlign: 'right', padding: '0.4rem' }}>{fmt(s.potentialDistance, 0)} ft</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
       </section>
     </div>
   );
