@@ -35,7 +35,7 @@ export function BatSwing3DPanel({
   const isPlayingRef = useRef(isPlaying);
   const speedRef = useRef(playbackSpeed);
   const loopRef = useRef(loopPlayback);
-  const progressRef = useRef(0.72);
+  const progressRef = useRef(1);
   const savedCamPosRef = useRef<THREE.Vector3 | null>(null);
   const savedTargetRef = useRef<THREE.Vector3 | null>(null);
 
@@ -393,8 +393,8 @@ export function BatSwing3DPanel({
       }
 
       if (showBatterDummy) {
-        // Torso & hip rotation: coiled (+22 deg) -> open (-38 deg at impact -> -55 deg follow-through)
-        const rotDeg = t < 0.72 ? 22 - (t / 0.72) * 60 : -38 - ((t - 0.72) / 0.28) * 17;
+        // Torso & hip rotation: coiled (+22 deg) -> open (-38 deg at impact)
+        const rotDeg = 22 - t * 60;
         upperBodyGroup.rotation.y = ((rotDeg * Math.PI) / 180) * -sideSign;
         upperBodyGroup.updateMatrixWorld(true);
 
@@ -422,13 +422,7 @@ export function BatSwing3DPanel({
         placeSeg(leadFore, leadElbow, hPos);
       }
 
-      if (t < 0.72) {
-        ballMesh.position.set(geom.impactPoint.x, geom.impactPoint.y, geom.impactPoint.z + contactOffsetZ);
-      } else {
-        const launchT = (t - 0.72) / 0.28;
-        const lPos = samplePath(geom.launchPath, launchT);
-        ballMesh.position.set(lPos.x, lPos.y, lPos.z + contactOffsetZ);
-      }
+      ballMesh.position.set(geom.impactPoint.x, geom.impactPoint.y, geom.impactPoint.z + contactOffsetZ);
     };
 
     updatePoseAt(progressRef.current);
@@ -553,7 +547,7 @@ export function BatSwing3DPanel({
             className="button secondary"
             onClick={() => {
               setIsPlaying(false);
-              progressRef.current = 0.72;
+              progressRef.current = 1;
             }}
           >
             Impact
