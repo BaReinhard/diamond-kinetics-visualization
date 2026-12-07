@@ -17,6 +17,7 @@ import {
   TopSwingMetric,
 } from '@/lib/dk/stats';
 import { computeProvisionalZoneGrid, ZoneMetricKey } from '@/lib/dk/zone-heatmap';
+import { recommendDrills } from '@/lib/dk/drills';
 import { BatSwing3DPanel } from './BatSwing3DPanel';
 import { CopyIdButton } from './CopyIdButton';
 import { RadialGauge } from './RadialGauge';
@@ -188,6 +189,8 @@ export function SwingVisualizer() {
     }));
     return evaluateSessionComposite(withProjected);
   }, [playerSwings, pitchSpeedMph, activeBat.collisionEfficiency]);
+
+  const drillRecs = useMemo(() => recommendDrills(enrichedSwings), [enrichedSwings]);
 
   const stats = useMemo(() => {
     const barrel = computeMetricRange(enrichedSwings.map((s) => s.maximumBarrelSpeed));
@@ -1490,6 +1493,35 @@ export function SwingVisualizer() {
                 ))}
               </div>
             )}
+          </div>
+        </section>
+      )}
+
+      {drillRecs.length > 0 && (
+        <section className="panel panel-glow" aria-label="Recommended drills and exercises">
+          <div className="panel-header">
+            <span>Recommended Drills &amp; Exercises</span>
+            <span style={{ color: 'var(--muted)', fontSize: '0.78rem' }}>
+              Based on {enrichedSwings.length} swings
+            </span>
+          </div>
+          <div className="insights-grid">
+            {drillRecs.map((rec) => (
+              <div key={rec.id} className="insight-card insight-opportunity">
+                <div className="insight-title">{rec.focusArea}</div>
+                <div className="insight-metric">
+                  Observed: <strong>{rec.observed}</strong> · Target: <strong>{rec.target}</strong>
+                </div>
+                <div className="insight-detail" style={{ marginBottom: '0.45rem' }}>
+                  {rec.whyItMatters}
+                </div>
+                <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.78rem', color: 'var(--text)' }}>
+                  {rec.drills.map((d) => (
+                    <li key={d} style={{ marginBottom: '0.25rem' }}>{d}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
         </section>
       )}

@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/lib/dk/client.test.ts src/lib/dk/csv-export.test.ts src/lib/dk/physics.test.ts src/lib/dk/scoring.test.ts src/lib/dk/zone-heatmap.test.ts src/lib/dk/swing-plane.test.ts"
+    "test": "tsx --test src/lib/dk/client.test.ts src/lib/dk/csv-export.test.ts src/lib/dk/physics.test.ts src/lib/dk/scoring.test.ts src/lib/dk/zone-heatmap.test.ts src/lib/dk/swing-plane.test.ts src/lib/dk/drills.test.ts"
   },
   "dependencies": {
     "@types/three": "^0.187.0",
