@@ -259,41 +259,51 @@ export function BatSwing3DPanel({
       )
     );
 
-    // Height-scaled 3D Batter Dummy holding the bat
-    if (showBatterDummy) {
-      const stanceHeightFt = (batterHeightIn / 12) * 0.9; // ~10% batting stance crouch
-      const stanceX = isLefty ? -2.15 : 2.15;
-      const dummyMat = new THREE.MeshStandardMaterial({
-        color: 0x64748b,
-        transparent: true,
-        opacity: 0.45,
-        roughness: 0.7,
-      });
+    // Height-scaled 3D Batter Dummy with hip/torso rotation & stride
+    const stanceHeightFt = (batterHeightIn / 12) * 0.9; // ~10% batting stance crouch
+    const stanceX = isLefty ? -2.15 : 2.15;
+    const hipY = stanceHeightFt * 0.45;
+    const shoulderY = stanceHeightFt * 0.78;
+    const headY = stanceHeightFt * 0.9;
 
-      const addLimb = (p1: THREE.Vector3, p2: THREE.Vector3, rTop: number, rBot: number) => {
-        const dir = new THREE.Vector3().subVectors(p2, p1);
-        const len = dir.length();
-        if (len < 0.01) return;
-        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, len, 10), dummyMat);
-        mesh.position.copy(p1).addScaledVector(dir, 0.5);
-        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-        scene.add(mesh);
-      };
+    const dummyMat = new THREE.MeshStandardMaterial({
+      color: 0x64748b,
+      transparent: true,
+      opacity: 0.45,
+      roughness: 0.7,
+    });
 
-      const hipY = stanceHeightFt * 0.45;
-      const shoulderY = stanceHeightFt * 0.78;
-      const headY = stanceHeightFt * 0.9;
+    const makeBodySeg = (rTop: number, rBot: number) => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, 1, 10), dummyMat);
+      m.visible = showBatterDummy;
+      scene.add(m);
+      return m;
+    };
 
-      // Legs
-      addLimb(new THREE.Vector3(stanceX, 0, -0.35), new THREE.Vector3(stanceX, hipY, 0.05), 0.16, 0.12);
-      addLimb(new THREE.Vector3(stanceX, 0, 0.75), new THREE.Vector3(stanceX, hipY, 0.35), 0.16, 0.12);
-      // Torso
-      addLimb(new THREE.Vector3(stanceX, hipY, 0.2), new THREE.Vector3(stanceX, shoulderY, 0.2), 0.28, 0.22);
-      // Head / Helmet
-      const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 14), dummyMat);
-      headMesh.position.set(stanceX, headY, 0.2);
-      scene.add(headMesh);
-    }
+    const backLegMesh = makeBodySeg(0.16, 0.12);
+    const leadLegMesh = makeBodySeg(0.16, 0.12);
+
+    const upperBodyGroup = new THREE.Group();
+    upperBodyGroup.position.set(stanceX, hipY, 0.2);
+    upperBodyGroup.visible = showBatterDummy;
+    scene.add(upperBodyGroup);
+
+    const torsoLen = shoulderY - hipY;
+    const torsoMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28, 0.22, torsoLen, 10),
+      dummyMat
+    );
+    torsoMesh.position.set(0, torsoLen / 2, 0);
+    upperBodyGroup.add(torsoMesh);
+
+    const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 14), dummyMat);
+    headMesh.position.set(0, headY - hipY, 0);
+    upperBodyGroup.add(headMesh);
+
+    const backShoulderLocal = new THREE.Vector3(0, torsoLen - 0.05, -0.32);
+    const leadShoulderLocal = new THREE.Vector3(0, torsoLen - 0.05, 0.32);
+    const backShoulder = new THREE.Vector3();
+    const leadShoulder = new THREE.Vector3();
 
     // Baseball & launch trajectory (offset forward by barrelRadius + ballRadius so surfaces kiss)
     const contactOffsetZ = 0.23;
@@ -323,11 +333,6 @@ export function BatSwing3DPanel({
     );
 
     // Articulated 2-segment arms (Shoulder -> Elbow -> Hand) updated each frame
-    const stanceHeightFtArm = (batterHeightIn / 12) * 0.9;
-    const armShoulderY = stanceHeightFtArm * 0.78 - 0.05;
-    const armStanceX = isLefty ? -2.15 : 2.15;
-    const backShoulder = new THREE.Vector3(armStanceX, armShoulderY, -0.1);
-    const leadShoulder = new THREE.Vector3(armStanceX, armShoulderY, 0.5);
     const armMat = new THREE.MeshStandardMaterial({
       color: 0x64748b,
       transparent: true,
@@ -378,6 +383,21 @@ export function BatSwing3DPanel({
       }
 
       if (showBatterDummy) {
+        // Torso & hip rotation: coiled (+22 deg) -> open (-38 deg at impact -> -55 deg follow-through)
+        const rotDeg = t < 0.72 ? 22 - (t / 0.72) * 60 : -38 - ((t - 0.72) / 0.28) * 17;
+        upperBodyGroup.rotation.y = ((rotDeg * Math.PI) / 180) * -sideSign;
+        upperBodyGroup.updateMatrixWorld(true);
+
+        backShoulder.copy(backShoulderLocal).applyMatrix4(upperBodyGroup.matrixWorld);
+        leadShoulder.copy(leadShoulderLocal).applyMatrix4(upperBodyGroup.matrixWorld);
+
+        // Stride & back-leg drive
+        const strideT = Math.min(1, t / 0.45);
+        const leadFootZ = 0.65 + strideT * 0.45;
+        const backFootZ = -0.35 + Math.max(0, (t - 0.3) / 0.7) * 0.15;
+        placeSeg(backLegMesh, new THREE.Vector3(stanceX, 0, backFootZ), new THREE.Vector3(stanceX, hipY, 0.05));
+        placeSeg(leadLegMesh, new THREE.Vector3(stanceX, 0, leadFootZ), new THREE.Vector3(stanceX, hipY, 0.35));
+
         const backElbow = new THREE.Vector3()
           .addVectors(backShoulder, hPos)
           .multiplyScalar(0.5)

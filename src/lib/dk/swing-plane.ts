@@ -39,7 +39,7 @@ export function buildSwingPlaneGeometry(
   const isLefty = swing.battingOrientation.toLowerCase().includes('left');
   const sideSign = isLefty ? -1 : 1; // In Three.js Catcher's View (+z forward), -x is screen-right (Lefty box)
 
-  const impactPoint: Vec3 = { x: 0, y: 2.35, z: 0.65 };
+  const impactPoint: Vec3 = { x: 0, y: 2.35, z: 1.55 };
 
   const batLengthFt = 2.75; // 33-inch bat
   const sweetSpotRatio = 0.78; // ~7.2 inches from barrel tip
@@ -83,14 +83,14 @@ export function buildSwingPlaneGeometry(
   };
 
   const handleEnd: Vec3 = {
-    x: -sideSign * 1.15,
-    y: 3.45,
-    z: 1.55,
+    x: sideSign * 0.75,
+    y: 3.65,
+    z: 1.45,
   };
   const barrelEnd: Vec3 = {
-    x: -sideSign * 2.15,
-    y: 4.25 + Math.sin(attackRad) * 1.2,
-    z: 2.35,
+    x: -sideSign * 1.85,
+    y: 4.35 + Math.sin(attackRad) * 1.1,
+    z: 2.45,
   };
 
   const lerp = (a: number, b: number, u: number) => a + (b - a) * u;
