@@ -569,6 +569,140 @@ export function SwingVisualizer() {
         />
       </section>
 
+      {compositeBestSwing && (
+        <section className="panel panel-glow composite-hero" aria-label="Composite best swing and session insights">
+          <div className="panel-header" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
+            <div>
+              <span>Composite Best Swing: Swing #{compositeBestSwing.index}</span>
+              <span className="score-pill" style={{ marginLeft: '0.6rem' }}>
+                {compositeBestSwing.compositeScore.toFixed(1)} / 100
+              </span>
+            </div>
+
+            <button
+              type="button"
+              className="button"
+              onClick={() => setSelectedIndex(compositeBestSwing.index)}
+            >
+              Inspect Best Swing #{compositeBestSwing.index}
+            </button>
+          </div>
+
+          <div className="composite-body">
+            <div className="composite-bars">
+              {(
+                [
+                  {
+                    label: 'Exit Velocity (35%)',
+                    raw: formatNum(
+                      compositeBestSwing.projectedExitVelocity ?? compositeBestSwing.potentialExitVelocity,
+                      1,
+                      ' mph'
+                    ),
+                    val: compositeBestSwing.compositeBreakdown.exitVelocity,
+                    color: '#34d399',
+                  },
+                  {
+                    label: 'Attack Angle +12° Window (25%)',
+                    raw: formatNum(compositeBestSwing.attackAngle, 0, '°'),
+                    val: compositeBestSwing.compositeBreakdown.attackAngle,
+                    color: '#f472b6',
+                  },
+                  {
+                    label: 'Distance (20%)',
+                    raw: formatNum(compositeBestSwing.potentialDistance, 0, ' ft'),
+                    val: compositeBestSwing.compositeBreakdown.distance,
+                    color: '#38bdf8',
+                  },
+                  {
+                    label: 'Trigger Quickness (10%)',
+                    raw: formatNum(compositeBestSwing.triggerToImpact, 0, ' ms'),
+                    val: compositeBestSwing.compositeBreakdown.triggerQuick,
+                    color: '#c084fc',
+                  },
+                  {
+                    label: 'Power & Efficiency (10%)',
+                    raw: `${formatNum(compositeBestSwing.appliedSwingPower, 0, ' W')} · ${formatNum(compositeBestSwing.speedEfficiency, 0, '%')}`,
+                    val: compositeBestSwing.compositeBreakdown.powerAndEfficiency,
+                    color: '#fbbf24',
+                  },
+                ] as const
+              ).map((item) => (
+                <div key={item.label} className="breakdown-row">
+                  <div className="breakdown-head">
+                    <span>{item.label}</span>
+                    <strong>
+                      {item.raw} ({item.val}%)
+                    </strong>
+                  </div>
+                  <div className="breakdown-track">
+                    <div
+                      className="breakdown-fill"
+                      style={{ width: `${item.val}%`, background: item.color }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {insights.length > 0 && (
+              <div className="insights-grid">
+                {insights.map((insight) => (
+                  <div
+                    key={insight.id}
+                    className={`insight-card ${insight.severity === 'strength' ? 'insight-strength' : 'insight-opportunity'}`}
+                  >
+                    <div className="insight-title">{insight.title}</div>
+                    <div className="insight-metric">{insight.metric}</div>
+                    <div className="insight-detail">{insight.detail}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {drillRecs.length > 0 && (
+        <section className="panel panel-glow" aria-label="Recommended drills and exercises">
+          <div className="panel-header">
+            <span>Recommended Drills &amp; Exercises</span>
+            <span style={{ color: 'var(--muted)', fontSize: '0.78rem' }}>
+              Based on {enrichedSwings.length} swings
+            </span>
+          </div>
+          <div className="insights-grid">
+            {drillRecs.map((rec) => (
+              <div key={rec.id} className="insight-card insight-opportunity">
+                <div className="insight-title">{rec.focusArea}</div>
+                <div className="insight-metric">
+                  Observed: <strong>{rec.observed}</strong> · Target: <strong>{rec.target}</strong>
+                </div>
+                <div className="insight-detail" style={{ marginBottom: '0.45rem' }}>
+                  {rec.whyItMatters}
+                </div>
+                <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--accent)', marginBottom: '0.2rem' }}>
+                  Hitting Drills
+                </div>
+                <ul style={{ margin: '0 0 0.5rem', paddingLeft: '1.1rem', fontSize: '0.78rem', color: 'var(--text)' }}>
+                  {rec.drills.map((d) => (
+                    <li key={d} style={{ marginBottom: '0.25rem' }}>{d}</li>
+                  ))}
+                </ul>
+                <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--success)', marginBottom: '0.2rem' }}>
+                  Strength &amp; Mobility Exercises
+                </div>
+                <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.78rem', color: 'var(--text)' }}>
+                  {rec.exercises.map((ex) => (
+                    <li key={ex} style={{ marginBottom: '0.25rem' }}>{ex}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Chart 1: Smooth Spline Telemetry Chart */}
       <section className="panel panel-glow">
         <div className="panel-header">
@@ -1434,108 +1568,6 @@ export function SwingVisualizer() {
         </section>
       )}
 
-      {compositeBestSwing && (
-        <section className="panel panel-glow composite-hero" aria-label="Composite best swing and session insights">
-          <div className="panel-header" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
-            <div>
-              <span>Composite Best Swing: Swing #{compositeBestSwing.index}</span>
-              <span className="score-pill" style={{ marginLeft: '0.6rem' }}>
-                {compositeBestSwing.compositeScore.toFixed(1)} / 100
-              </span>
-            </div>
-
-            <button
-              type="button"
-              className="button"
-              onClick={() => setSelectedIndex(compositeBestSwing.index)}
-            >
-              Inspect Best Swing #{compositeBestSwing.index}
-            </button>
-          </div>
-
-          <div className="composite-body">
-            <div className="composite-bars">
-              {(
-                [
-                  { label: 'Exit Velocity (35%)', val: compositeBestSwing.compositeBreakdown.exitVelocity, color: '#34d399' },
-                  { label: 'Attack Angle +12° Window (25%)', val: compositeBestSwing.compositeBreakdown.attackAngle, color: '#f472b6' },
-                  { label: 'Distance (20%)', val: compositeBestSwing.compositeBreakdown.distance, color: '#38bdf8' },
-                  { label: 'Trigger Quickness (10%)', val: compositeBestSwing.compositeBreakdown.triggerQuick, color: '#c084fc' },
-                  { label: 'Power & Efficiency (10%)', val: compositeBestSwing.compositeBreakdown.powerAndEfficiency, color: '#fbbf24' },
-                ] as const
-              ).map((item) => (
-                <div key={item.label} className="breakdown-row">
-                  <div className="breakdown-head">
-                    <span>{item.label}</span>
-                    <strong>{item.val}%</strong>
-                  </div>
-                  <div className="breakdown-track">
-                    <div
-                      className="breakdown-fill"
-                      style={{ width: `${item.val}%`, background: item.color }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {insights.length > 0 && (
-              <div className="insights-grid">
-                {insights.map((insight) => (
-                  <div
-                    key={insight.id}
-                    className={`insight-card ${insight.severity === 'strength' ? 'insight-strength' : 'insight-opportunity'}`}
-                  >
-                    <div className="insight-title">{insight.title}</div>
-                    <div className="insight-metric">{insight.metric}</div>
-                    <div className="insight-detail">{insight.detail}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      {drillRecs.length > 0 && (
-        <section className="panel panel-glow" aria-label="Recommended drills and exercises">
-          <div className="panel-header">
-            <span>Recommended Drills &amp; Exercises</span>
-            <span style={{ color: 'var(--muted)', fontSize: '0.78rem' }}>
-              Based on {enrichedSwings.length} swings
-            </span>
-          </div>
-          <div className="insights-grid">
-            {drillRecs.map((rec) => (
-              <div key={rec.id} className="insight-card insight-opportunity">
-                <div className="insight-title">{rec.focusArea}</div>
-                <div className="insight-metric">
-                  Observed: <strong>{rec.observed}</strong> · Target: <strong>{rec.target}</strong>
-                </div>
-                <div className="insight-detail" style={{ marginBottom: '0.45rem' }}>
-                  {rec.whyItMatters}
-                </div>
-                <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--accent)', marginBottom: '0.2rem' }}>
-                  Hitting Drills
-                </div>
-                <ul style={{ margin: '0 0 0.5rem', paddingLeft: '1.1rem', fontSize: '0.78rem', color: 'var(--text)' }}>
-                  {rec.drills.map((d) => (
-                    <li key={d} style={{ marginBottom: '0.25rem' }}>{d}</li>
-                  ))}
-                </ul>
-                <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--success)', marginBottom: '0.2rem' }}>
-                  Strength &amp; Mobility Exercises
-                </div>
-                <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.78rem', color: 'var(--text)' }}>
-                  {rec.exercises.map((ex) => (
-                    <li key={ex} style={{ marginBottom: '0.25rem' }}>{ex}</li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
     </div>
   );
 }
