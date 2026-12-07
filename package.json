@@ -1,0 +1,29 @@
+{
+  "name": "dk-app",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/lib/dk/client.test.ts src/lib/dk/csv-export.test.ts src/lib/dk/physics.test.ts src/lib/dk/scoring.test.ts src/lib/dk/zone-heatmap.test.ts src/lib/dk/swing-plane.test.ts"
+  },
+  "dependencies": {
+    "@types/three": "^0.187.0",
+    "next": "13.5.11",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.10",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "eslint": "^8.57.1",
+    "eslint-config-next": "13.5.11",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3"
+  }
+}
