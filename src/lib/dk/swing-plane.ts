@@ -39,7 +39,13 @@ export function buildSwingPlaneGeometry(
   const isLefty = swing.battingOrientation.toLowerCase().includes('left');
   const sideSign = isLefty ? -1 : 1; // In Three.js Catcher's View (+z forward), -x is screen-right (Lefty box)
 
-  const impactPoint: Vec3 = { x: 0, y: 2.35, z: 1.55 };
+  // Map DK impactLocationX & impactLocationZ into strike-zone coordinates (feet)
+  const rawX = swing.impactLocationX ?? -8;
+  const rawZ = swing.impactLocationZ ?? -12;
+  const normX = Math.max(-0.85, Math.min(0.85, ((rawX - -8) / 20) * 0.75));
+  const normY = Math.max(1.55, Math.min(3.35, 2.35 + ((rawZ - -12) / 18) * 0.65));
+
+  const impactPoint: Vec3 = { x: normX, y: normY, z: 1.55 };
 
   const batLengthFt = 2.75; // 33-inch bat
   const sweetSpotRatio = 0.78; // ~7.2 inches from barrel tip

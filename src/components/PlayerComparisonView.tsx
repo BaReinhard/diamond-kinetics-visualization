@@ -22,7 +22,32 @@ export function PlayerComparisonView() {
   const [selIdxA, setSelIdxA] = useState<number | null>(null);
   const [selIdxB, setSelIdxB] = useState<number | null>(null);
   const [hoveredPos, setHoveredPos] = useState<number | null>(null);
+  const [topSortKey, setTopSortKey] = useState<
+    'index' | 'maximumBarrelSpeed' | 'potentialExitVelocity' | 'attackAngle' | 'potentialDistance'
+  >('maximumBarrelSpeed');
+  const [topSortDir, setTopSortDir] = useState<'desc' | 'asc'>('desc');
   const [error, setError] = useState<string | null>(null);
+
+  const toggleTopSort = (
+    key: 'index' | 'maximumBarrelSpeed' | 'potentialExitVelocity' | 'attackAngle' | 'potentialDistance'
+  ) => {
+    if (topSortKey === key) {
+      setTopSortDir((d) => (d === 'desc' ? 'asc' : 'desc'));
+    } else {
+      setTopSortKey(key);
+      setTopSortDir('desc');
+    }
+  };
+
+  const sortTop10 = (list: SwingRecord[]) => {
+    return [...list]
+      .sort((a, b) => {
+        const va = (a[topSortKey] ?? -Infinity) as number;
+        const vb = (b[topSortKey] ?? -Infinity) as number;
+        return topSortDir === 'desc' ? vb - va : va - vb;
+      })
+      .slice(0, 10);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -433,22 +458,35 @@ export function PlayerComparisonView() {
         )}
       </section>
 
-      {/* Top 10 Swings for Both Players */}
+      {/* Top 10 Swings for Both Players (Sortable) */}
       <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem' }}>
         {[
-          { label: '● Player A — Top 10 Swings (Barrel Speed)', color: '#38bdf8', list: getTopSwings(swingsA, 'maximumBarrelSpeed', 10), onPick: setSelIdxA },
-          { label: '◆ Player B — Top 10 Swings (Barrel Speed)', color: '#f59e0b', list: getTopSwings(swingsB, 'maximumBarrelSpeed', 10), onPick: setSelIdxB },
+          { label: '● Player A — Top 10 Swings', color: '#38bdf8', list: sortTop10(swingsA), onPick: setSelIdxA },
+          { label: '◆ Player B — Top 10 Swings', color: '#f59e0b', list: sortTop10(swingsB), onPick: setSelIdxB },
         ].map((grp) => (
           <div key={grp.label} className="panel panel-glow">
             <div className="panel-header"><span style={{ color: grp.color }}>{grp.label}</span></div>
             <table className="data-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
               <thead>
                 <tr>
-                  <th style={{ textAlign: 'left', padding: '0.4rem' }}>#</th>
-                  <th style={{ textAlign: 'right', padding: '0.4rem' }}>Barrel</th>
-                  <th style={{ textAlign: 'right', padding: '0.4rem' }}>EV</th>
-                  <th style={{ textAlign: 'right', padding: '0.4rem' }}>Launch</th>
-                  <th style={{ textAlign: 'right', padding: '0.4rem' }}>Dist</th>
+                  {(
+                    [
+                      { key: 'index', label: '#', align: 'left' },
+                      { key: 'maximumBarrelSpeed', label: 'Barrel', align: 'right' },
+                      { key: 'potentialExitVelocity', label: 'EV', align: 'right' },
+                      { key: 'attackAngle', label: 'Launch', align: 'right' },
+                      { key: 'potentialDistance', label: 'Dist', align: 'right' },
+                    ] as const
+                  ).map((col) => (
+                    <th
+                      key={col.key}
+                      style={{ textAlign: col.align, padding: '0.4rem', cursor: 'pointer', userSelect: 'none' }}
+                      onClick={() => toggleTopSort(col.key)}
+                    >
+                      {col.label}{' '}
+                      {topSortKey === col.key ? (topSortDir === 'desc' ? '▼' : '▲') : ''}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
