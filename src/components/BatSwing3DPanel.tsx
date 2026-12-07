@@ -629,6 +629,12 @@ export function BatSwing3DPanel({
             {swing.potentialDistance !== undefined ? swing.potentialDistance.toFixed(0) : '—'}{' '}
             <span>FT</span>
           </div>
+          <div className="hud-label" style={{ marginTop: 6 }}>
+            LAUNCH ANGLE (ATTACK)
+          </div>
+          <div className="hud-big-value" style={{ fontSize: '1.35rem' }}>
+            {swing.attackAngle !== undefined ? `${swing.attackAngle.toFixed(0)}°` : '—'}
+          </div>
         </div>
 
         <div className="bat-hud-bottom-left">
