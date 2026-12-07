@@ -15,10 +15,11 @@ import {
 } from '@/lib/dk';
 import { DEMO_BATTING_SESSIONS, DEMO_PITCHING_SESSIONS } from '@/lib/dk/demo-data';
 import { SwingVisualizer } from './SwingVisualizer';
+import { PlayerComparisonView } from './PlayerComparisonView';
 import { CopyIdButton } from './CopyIdButton';
 import { RangeStatCard } from './RangeStatCard';
 
-type DashboardTab = SessionKind | 'visualizer';
+type DashboardTab = SessionKind | 'visualizer' | 'compare';
 type AnySession = BattingSession | PitchingSession;
 
 function isBattingSession(session: AnySession, kind: SessionKind): session is BattingSession {
@@ -195,6 +196,15 @@ export function SessionDashboard() {
           <button
             type="button"
             role="tab"
+            aria-selected={tab === 'compare'}
+            className={`tab ${tab === 'compare' ? 'active' : ''}`}
+            onClick={() => setTab('compare')}
+          >
+            Player Comparison
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={tab === 'batting'}
             className={`tab ${tab === 'batting' ? 'active' : ''}`}
             onClick={() => setTab('batting')}
@@ -265,6 +275,8 @@ export function SessionDashboard() {
 
       {tab === 'visualizer' ? (
         <SwingVisualizer />
+      ) : tab === 'compare' ? (
+        <PlayerComparisonView />
       ) : (
         <>
           {error && <div className="error-banner">{error}</div>}
