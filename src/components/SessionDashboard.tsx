@@ -13,6 +13,7 @@ import {
   computeMetricRange,
   getStartOfTodayIso,
 } from '@/lib/dk';
+import { DEMO_BATTING_SESSIONS, DEMO_PITCHING_SESSIONS } from '@/lib/dk/demo-data';
 import { SwingVisualizer } from './SwingVisualizer';
 import { CopyIdButton } from './CopyIdButton';
 import { RangeStatCard } from './RangeStatCard';
@@ -38,7 +39,7 @@ export function SessionDashboard() {
   const loadHealth = useCallback(async () => {
     try {
       const res = await fetch('/api/dk/health', { cache: 'no-store' });
-      if (res.ok) {
+      if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
         const data = (await res.json()) as DkHealthStatus;
         setHealth(data);
       }
@@ -68,10 +69,20 @@ export function SessionDashboard() {
 
     try {
       const res = await fetch(url, { cache: 'no-store' });
-      const payload = await res.json();
-      if (!res.ok) {
+      const isJson = res.headers.get('content-type')?.includes('application/json') ?? false;
+      if (!res.ok || !isJson) {
+        if (!isJson) {
+          const demoSessions =
+            tab === 'batting' ? DEMO_BATTING_SESSIONS : DEMO_PITCHING_SESSIONS;
+          setSessions(demoSessions);
+          setSource('demo');
+          setSelectedUuid(demoSessions[0]?.uuid ?? null);
+          return;
+        }
+        const payload = await res.json();
         throw new Error(payload?.error || `Request failed with HTTP ${res.status}`);
       }
+      const payload = await res.json();
 
       const typed = payload as DkSessionListResult<AnySession>;
       setSessions(typed.items);
