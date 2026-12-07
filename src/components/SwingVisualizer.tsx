@@ -1515,9 +1515,20 @@ export function SwingVisualizer() {
                 <div className="insight-detail" style={{ marginBottom: '0.45rem' }}>
                   {rec.whyItMatters}
                 </div>
-                <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.78rem', color: 'var(--text)' }}>
+                <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--accent)', marginBottom: '0.2rem' }}>
+                  Hitting Drills
+                </div>
+                <ul style={{ margin: '0 0 0.5rem', paddingLeft: '1.1rem', fontSize: '0.78rem', color: 'var(--text)' }}>
                   {rec.drills.map((d) => (
                     <li key={d} style={{ marginBottom: '0.25rem' }}>{d}</li>
+                  ))}
+                </ul>
+                <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--success)', marginBottom: '0.2rem' }}>
+                  Strength &amp; Mobility Exercises
+                </div>
+                <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.78rem', color: 'var(--text)' }}>
+                  {rec.exercises.map((ex) => (
+                    <li key={ex} style={{ marginBottom: '0.25rem' }}>{ex}</li>
                   ))}
                 </ul>
               </div>
