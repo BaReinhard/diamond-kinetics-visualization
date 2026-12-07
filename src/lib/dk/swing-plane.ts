@@ -82,15 +82,26 @@ export function buildSwingPlaneGeometry(
     z: -1.15,
   };
 
+  const handleExt: Vec3 = {
+    x: sideSign * 0.65,
+    y: 3.15,
+    z: 1.95,
+  };
+  const barrelExt: Vec3 = {
+    x: -sideSign * 1.1,
+    y: 3.65 + Math.sin(attackRad) * 0.9,
+    z: 2.55,
+  };
+
   const handleEnd: Vec3 = {
-    x: sideSign * 0.75,
-    y: 3.65,
-    z: 1.45,
+    x: sideSign * 1.45,
+    y: 3.85,
+    z: 0.75,
   };
   const barrelEnd: Vec3 = {
-    x: -sideSign * 1.85,
-    y: 4.35 + Math.sin(attackRad) * 1.1,
-    z: 2.45,
+    x: sideSign * 2.65,
+    y: 4.75 + Math.sin(attackRad) * 0.6,
+    z: -0.25,
   };
 
   const lerp = (a: number, b: number, u: number) => a + (b - a) * u;
@@ -114,18 +125,31 @@ export function buildSwingPlaneGeometry(
         y: lerp(barrelStart.y, impactPoint.y, su) - slotDip,
         z: lerp(barrelStart.z, impactPoint.z, su) - Math.sin(u * Math.PI) * 0.55,
       });
-    } else {
-      const u = (t - tImpact) / (1 - tImpact);
+    } else if (t <= 0.86) {
+      const u = (t - tImpact) / (0.86 - tImpact);
       const su = smooth(u);
       handlePath.push({
-        x: lerp(batHandle.x, handleEnd.x, su),
-        y: lerp(batHandle.y, handleEnd.y, su),
-        z: lerp(batHandle.z, handleEnd.z, su),
+        x: lerp(batHandle.x, handleExt.x, su),
+        y: lerp(batHandle.y, handleExt.y, su),
+        z: lerp(batHandle.z, handleExt.z, su),
       });
       barrelPath.push({
-        x: lerp(impactPoint.x, barrelEnd.x, su),
-        y: lerp(impactPoint.y, barrelEnd.y, su),
-        z: lerp(impactPoint.z, barrelEnd.z, su),
+        x: lerp(impactPoint.x, barrelExt.x, su),
+        y: lerp(impactPoint.y, barrelExt.y, su),
+        z: lerp(impactPoint.z, barrelExt.z, su),
+      });
+    } else {
+      const u = (t - 0.86) / 0.14;
+      const su = smooth(u);
+      handlePath.push({
+        x: lerp(handleExt.x, handleEnd.x, su),
+        y: lerp(handleExt.y, handleEnd.y, su),
+        z: lerp(handleExt.z, handleEnd.z, su),
+      });
+      barrelPath.push({
+        x: lerp(barrelExt.x, barrelEnd.x, su),
+        y: lerp(barrelExt.y, barrelEnd.y, su),
+        z: lerp(barrelExt.z, barrelEnd.z, su),
       });
     }
   }
