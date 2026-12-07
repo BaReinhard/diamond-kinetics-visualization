@@ -28,6 +28,18 @@ export function BatSwing3DPanel({
   const [batterHeightIn, setBatterHeightIn] = useState<number>(70);
   const [showStrikeZone, setShowStrikeZone] = useState<boolean>(true);
   const [showBatterDummy, setShowBatterDummy] = useState<boolean>(true);
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [playbackSpeed, setPlaybackSpeed] = useState<number>(0.5);
+  const [loopPlayback, setLoopPlayback] = useState<boolean>(true);
+
+  const isPlayingRef = useRef(isPlaying);
+  const speedRef = useRef(playbackSpeed);
+  const loopRef = useRef(loopPlayback);
+  const progressRef = useRef(0.72);
+
+  isPlayingRef.current = isPlaying;
+  speedRef.current = playbackSpeed;
+  loopRef.current = loopPlayback;
 
   const applyCameraPreset = (nextPreset: CameraPreset) => {
     setPreset(nextPreset);
@@ -281,9 +293,6 @@ export function BatSwing3DPanel({
       const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 14), dummyMat);
       headMesh.position.set(stanceX, headY, 0.2);
       scene.add(headMesh);
-      // Arms gripping bat handle
-      addLimb(new THREE.Vector3(stanceX, shoulderY - 0.05, -0.1), handleVec, 0.1, 0.08);
-      addLimb(new THREE.Vector3(stanceX, shoulderY - 0.05, 0.5), handleVec, 0.1, 0.08);
     }
 
     // Baseball & launch trajectory (offset forward by barrelRadius + ballRadius so surfaces kiss)
@@ -313,13 +322,112 @@ export function BatSwing3DPanel({
       )
     );
 
+    // Articulated 2-segment arms (Shoulder -> Elbow -> Hand) updated each frame
+    const stanceHeightFtArm = (batterHeightIn / 12) * 0.9;
+    const armShoulderY = stanceHeightFtArm * 0.78 - 0.05;
+    const armStanceX = isLefty ? -2.15 : 2.15;
+    const backShoulder = new THREE.Vector3(armStanceX, armShoulderY, -0.1);
+    const leadShoulder = new THREE.Vector3(armStanceX, armShoulderY, 0.5);
+    const armMat = new THREE.MeshStandardMaterial({
+      color: 0x64748b,
+      transparent: true,
+      opacity: 0.45,
+      roughness: 0.7,
+    });
+    const makeArmSeg = (r1: number, r2: number) => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, 1, 10), armMat);
+      m.visible = showBatterDummy;
+      scene.add(m);
+      return m;
+    };
+    const backUpper = makeArmSeg(0.1, 0.085);
+    const backFore = makeArmSeg(0.085, 0.07);
+    const leadUpper = makeArmSeg(0.1, 0.085);
+    const leadFore = makeArmSeg(0.085, 0.07);
+
+    const placeSeg = (mesh: THREE.Mesh, p1: THREE.Vector3, p2: THREE.Vector3) => {
+      const dir = new THREE.Vector3().subVectors(p2, p1);
+      const len = dir.length();
+      if (len < 0.01) return;
+      mesh.scale.set(1, len, 1);
+      mesh.position.copy(p1).addScaledVector(dir, 0.5);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    };
+
+    const samplePath = (path: { x: number; y: number; z: number }[], t: number) => {
+      const clamped = Math.max(0, Math.min(1, t));
+      const fIdx = clamped * (path.length - 1);
+      const i0 = Math.floor(fIdx);
+      const i1 = Math.min(path.length - 1, i0 + 1);
+      const frac = fIdx - i0;
+      return new THREE.Vector3(
+        path[i0].x + (path[i1].x - path[i0].x) * frac,
+        path[i0].y + (path[i1].y - path[i0].y) * frac,
+        path[i0].z + (path[i1].z - path[i0].z) * frac
+      );
+    };
+
+    const updatePoseAt = (t: number) => {
+      const hPos = samplePath(geom.handlePath, t);
+      const bPos = samplePath(geom.barrelPath, t);
+      const dir = new THREE.Vector3().subVectors(bPos, hPos);
+      const len = dir.length();
+      if (len > 0.01) {
+        batMesh.position.copy(hPos).addScaledVector(dir, 0.5);
+        batMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      }
+
+      if (showBatterDummy) {
+        const backElbow = new THREE.Vector3()
+          .addVectors(backShoulder, hPos)
+          .multiplyScalar(0.5)
+          .add(new THREE.Vector3(sideSign * 0.25, -0.42, -0.22));
+        const leadElbow = new THREE.Vector3()
+          .addVectors(leadShoulder, hPos)
+          .multiplyScalar(0.5)
+          .add(new THREE.Vector3(sideSign * 0.12, -0.22, 0.18));
+        placeSeg(backUpper, backShoulder, backElbow);
+        placeSeg(backFore, backElbow, hPos);
+        placeSeg(leadUpper, leadShoulder, leadElbow);
+        placeSeg(leadFore, leadElbow, hPos);
+      }
+
+      if (t < 0.72) {
+        ballMesh.position.set(geom.impactPoint.x, geom.impactPoint.y, geom.impactPoint.z + contactOffsetZ);
+      } else {
+        const launchT = (t - 0.72) / 0.28;
+        const lPos = samplePath(geom.launchPath, launchT);
+        ballMesh.position.set(lPos.x, lPos.y, lPos.z + contactOffsetZ);
+      }
+    };
+
+    updatePoseAt(progressRef.current);
+
     let animId = 0;
-    const animate = () => {
+    let lastTime = performance.now();
+    const animate = (now: number) => {
       animId = requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (isPlayingRef.current) {
+        let nextT = progressRef.current + dt * 0.65 * speedRef.current;
+        if (nextT >= 1) {
+          if (loopRef.current) {
+            nextT = 0;
+          } else {
+            nextT = 1;
+            setIsPlaying(false);
+          }
+        }
+        progressRef.current = nextT;
+        updatePoseAt(nextT);
+      }
+
       controls.update();
       renderer.render(scene, camera);
     };
-    animate();
+    animId = requestAnimationFrame(animate);
 
     const handleResize = () => {
       if (!container) return;
@@ -377,6 +485,47 @@ export function BatSwing3DPanel({
               </button>
             </>
           )}
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              if (!isPlaying && progressRef.current >= 1) {
+                progressRef.current = 0;
+              }
+              setIsPlaying((p) => !p);
+            }}
+          >
+            {isPlaying ? 'Pause' : 'Play'}
+          </button>
+          <select
+            aria-label="Playback speed"
+            className="zone-select"
+            value={playbackSpeed}
+            onChange={(e) => setPlaybackSpeed(Number(e.target.value))}
+          >
+            <option value={0.25}>0.25x</option>
+            <option value={0.5}>0.5x</option>
+            <option value={1}>1x</option>
+            <option value={2}>2x</option>
+          </select>
+          <label className="zone-toggle">
+            <input
+              type="checkbox"
+              checked={loopPlayback}
+              onChange={(e) => setLoopPlayback(e.target.checked)}
+            />
+            Loop
+          </label>
+          <button
+            type="button"
+            className="button secondary"
+            onClick={() => {
+              setIsPlaying(false);
+              progressRef.current = 0.72;
+            }}
+          >
+            Impact
+          </button>
           <label className="zone-toggle">
             <input
               type="checkbox"
