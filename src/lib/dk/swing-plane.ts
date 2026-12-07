@@ -64,41 +64,70 @@ export function buildSwingPlaneGeometry(
     z: impactPoint.z - unitFromTipToHandle.z * (batLengthFt * (1 - sweetSpotRatio)),
   };
 
-  const sweepStart = -115 * DEG2RAD;
-  const sweepEnd = 45 * DEG2RAD;
-  const barrelRadius = Math.max(2.1, Math.min(3.4, (distZoneIn / 12) * 0.95));
-  const handRadius = Math.max(0.55, Math.min(1.2, 0.7 + (handCastIn / 24) * 0.5));
-
+  // 3-phase realistic swing path:
+  //   t = 0.00 -> back-shoulder launch (high hands, barrel angled up)
+  //   t = 0.72 -> impact (passes through batHandle & impactPoint on attackAngle/VBA plane)
+  //   t = 1.00 -> high follow-through
   const barrelPath: Vec3[] = [];
   const handlePath: Vec3[] = [];
 
-  const pivot: Vec3 = {
-    x: sideSign * (barrelRadius * 0.85),
-    y: impactPoint.y + 0.35,
-    z: impactPoint.z - 0.55,
+  const handleStart: Vec3 = {
+    x: sideSign * 1.85,
+    y: 4.15,
+    z: -0.65,
   };
+  const barrelStart: Vec3 = {
+    x: sideSign * 2.05,
+    y: 5.45,
+    z: -1.15,
+  };
+
+  const handleEnd: Vec3 = {
+    x: -sideSign * 1.15,
+    y: 3.45,
+    z: 1.55,
+  };
+  const barrelEnd: Vec3 = {
+    x: -sideSign * 2.15,
+    y: 4.25 + Math.sin(attackRad) * 1.2,
+    z: 2.35,
+  };
+
+  const lerp = (a: number, b: number, u: number) => a + (b - a) * u;
+  const smooth = (u: number) => u * u * (3 - 2 * u);
+  const tImpact = 0.72;
 
   for (let i = 0; i <= steps; i += 1) {
     const t = i / steps;
-    const theta = sweepStart + (sweepEnd - sweepStart) * t;
-
-    barrelPath.push({
-      x: pivot.x - sideSign * Math.cos(theta) * barrelRadius,
-      y: Math.max(
-        0.4,
-        pivot.y + Math.sin(theta) * Math.sin(attackRad) * barrelRadius * 0.65 - Math.cos(theta) * 0.25
-      ),
-      z: pivot.z + Math.sin(theta) * barrelRadius,
-    });
-
-    handlePath.push({
-      x: pivot.x - sideSign * Math.cos(theta) * handRadius,
-      y: Math.max(
-        0.6,
-        pivot.y + Math.sin(theta) * Math.sin(attackRad) * handRadius * 0.65 + 0.15
-      ),
-      z: pivot.z + Math.sin(theta) * handRadius,
-    });
+    if (t <= tImpact) {
+      const u = t / tImpact;
+      const su = smooth(u);
+      // Hands slot down early, barrel drops behind and flattens onto plane
+      const slotDip = Math.sin(u * Math.PI) * 0.45;
+      handlePath.push({
+        x: lerp(handleStart.x, batHandle.x, su),
+        y: lerp(handleStart.y, batHandle.y, su) - slotDip * 0.35,
+        z: lerp(handleStart.z, batHandle.z, su) - Math.sin(u * Math.PI) * 0.25,
+      });
+      barrelPath.push({
+        x: lerp(barrelStart.x, impactPoint.x, u * u),
+        y: lerp(barrelStart.y, impactPoint.y, su) - slotDip,
+        z: lerp(barrelStart.z, impactPoint.z, su) - Math.sin(u * Math.PI) * 0.55,
+      });
+    } else {
+      const u = (t - tImpact) / (1 - tImpact);
+      const su = smooth(u);
+      handlePath.push({
+        x: lerp(batHandle.x, handleEnd.x, su),
+        y: lerp(batHandle.y, handleEnd.y, su),
+        z: lerp(batHandle.z, handleEnd.z, su),
+      });
+      barrelPath.push({
+        x: lerp(impactPoint.x, barrelEnd.x, su),
+        y: lerp(impactPoint.y, barrelEnd.y, su),
+        z: lerp(impactPoint.z, barrelEnd.z, su),
+      });
+    }
   }
 
   const launchAngleRad = Math.max(attackRad, 5 * DEG2RAD);
